@@ -1,12 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
-// ── 產生答案：4個不重複數字 ──────────────────────────────
 function generateAnswer() {
   const nums = [...Array(10).keys()].sort(() => Math.random() - 0.5).slice(0, 4);
   return nums.join("");
 }
 
-// ── 計算 A、B ────────────────────────────────────────────
 function calcAB(answer, input) {
   let A = 0, B = 0;
   for (let i = 0; i < 4; i++) {
@@ -16,12 +14,46 @@ function calcAB(answer, input) {
   return { A, B };
 }
 
-// ── 格式化時間 ───────────────────────────────────────────
 function formatTime(s) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+const DARK = {
+  bg: "#12121F", bgCard: "#1C1C32", bgInput: "#26263E",
+  bgHistory: "#14142A", bgDisplayBox: "#1C1C32", navBg: "#0D0D1A",
+  text: "#ffffff", textSub: "#A0A0C0", textMuted: "#555", border: "#5050A0",
+  btnNum: "#2D2D4B", btnNumBorder: "rgba(255,255,255,0.08)",
+  btnClear: "#B45014", btnBack: "#A02828",
+  btnGuess: "#307841", btnRestart: "#1982DC", btnGiveup: "#822390",
+  historyBg: "#1A1A2E", historyWin: "#1A3A1A", historyLose: "#3A1A1A",
+  historyWinText: "#90EE90", historyLoseText: "#FA8072",
+  historyBorderWin: "#4CAF50", historyBorderLose: "#F44336", historyBorderNormal: "#5050A0",
+  winBg: "#1A3A1A", winText: "#90EE90", loseBg: "#3A1A1A", loseText: "#FA8072",
+  modalBg: "rgba(0,0,0,0.7)", modalCard: "#1C1C32", modalText: "#fff",
+  titleColor: "#A078E6", timerColor: "#64D2FF", countColor: "#FFD25A",
+  challengeColor: "#FF9664", statusBg: "#18182C", numShadow: "none", placeholder: "#666",
+};
+
+const LIGHT = {
+  bg: "#F0F4FF", bgCard: "#FFFFFF", bgInput: "#FFFFFF",
+  bgHistory: "#F8F9FF", bgDisplayBox: "#EEF2FF", navBg: "#E8EDFF",
+  text: "#1a1a2e", textSub: "#4A5080", textMuted: "#B0B8D0", border: "#A0B0E0",
+  btnNum: "#DDEAFF", btnNumBorder: "rgba(100,130,220,0.2)",
+  btnClear: "#FF8C42", btnBack: "#FF6B6B",
+  btnGuess: "#3DAA5C", btnRestart: "#3B9FE8", btnGiveup: "#A855C8",
+  historyBg: "#F0F4FF", historyWin: "#E8F5E9", historyLose: "#FFEBEE",
+  historyWinText: "#2E7D32", historyLoseText: "#C62828",
+  historyBorderWin: "#66BB6A", historyBorderLose: "#EF5350", historyBorderNormal: "#90A4E8",
+  winBg: "#E8F5E9", winText: "#2E7D32", loseBg: "#FFEBEE", loseText: "#C62828",
+  modalBg: "rgba(0,0,0,0.4)", modalCard: "#FFFFFF", modalText: "#1a1a2e",
+  titleColor: "#6B48CC", timerColor: "#1A7ACC", countColor: "#C07800",
+  challengeColor: "#D05010", statusBg: "#EEF2FF",
+  numShadow: "0 2px 8px rgba(100,130,220,0.18)", placeholder: "#aaa",
+};
+
 export default function App() {
+  const [isDark, setIsDark] = useState(true);
+  const T = isDark ? DARK : LIGHT;
   const [answer, setAnswer] = useState(generateAnswer);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState([]);
@@ -35,117 +67,73 @@ export default function App() {
   const [showWin, setShowWin] = useState(false);
   const [winOpacity, setWinOpacity] = useState(0);
   const [flashBg, setFlashBg] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const inputRef = useRef(null);
   const historyRef = useRef(null);
 
-  // ── 計時器 ──────────────────────────────────────────────
   useEffect(() => {
     if (isOver) return;
     const id = setInterval(() => setSeconds(s => s + 1), 1000);
     return () => clearInterval(id);
   }, [isOver, answer]);
 
-  // ── 通關動畫：淡入淡出 ──────────────────────────────────
   useEffect(() => {
     if (!showWin) return;
-    let opacity = 0;
-    let fadingIn = true;
+    let opacity = 0, fadingIn = true;
     const id = setInterval(() => {
-      if (fadingIn) {
-        opacity = Math.min(opacity + 0.08, 1);
-        if (opacity >= 1) fadingIn = false;
-      } else {
-        opacity = Math.max(opacity - 0.06, 0);
-        if (opacity <= 0) {
-          clearInterval(id);
-          setShowWin(false);
-        }
-      }
+      if (fadingIn) { opacity = Math.min(opacity + 0.08, 1); if (opacity >= 1) fadingIn = false; }
+      else { opacity = Math.max(opacity - 0.06, 0); if (opacity <= 0) { clearInterval(id); setShowWin(false); } }
       setWinOpacity(opacity);
     }, 50);
     return () => clearInterval(id);
   }, [showWin]);
 
-  // ── 歷程自動捲到底 ──────────────────────────────────────
   useEffect(() => {
-    if (historyRef.current)
-      historyRef.current.scrollTop = historyRef.current.scrollHeight;
+    if (historyRef.current) historyRef.current.scrollTop = historyRef.current.scrollHeight;
   }, [history]);
 
-  // ── 自動 focus 輸入框 ────────────────────────────────────
-  useEffect(() => {
-    if (!isOver) inputRef.current?.focus();
-  }, [isOver, answer]);
+  useEffect(() => { if (!isOver) inputRef.current?.focus(); }, [isOver, answer]);
 
-  // ── 震動錯誤提示 ─────────────────────────────────────────
-  const triggerShake = () => {
-    setShake(true);
-    setTimeout(() => setShake(false), 400);
-  };
-
-  // ── 閃光背景（通關） ─────────────────────────────────────
+  const triggerShake = () => { setShake(true); setTimeout(() => setShake(false), 400); };
   const triggerFlash = async () => {
     for (let i = 0; i < 3; i++) {
-      setFlashBg(true);
-      await new Promise(r => setTimeout(r, 120));
-      setFlashBg(false);
-      await new Promise(r => setTimeout(r, 120));
+      setFlashBg(true); await new Promise(r => setTimeout(r, 120));
+      setFlashBg(false); await new Promise(r => setTimeout(r, 120));
     }
   };
+  const showError = (msg) => { setStatus({ msg: "⚠ " + msg, color: "#FFA500" }); triggerShake(); };
 
-  // ── 顯示錯誤 ────────────────────────────────────────────
-  const showError = (msg) => {
-    setStatus({ msg: "⚠ " + msg, color: "#FFA500" });
-    triggerShake();
-  };
-
-  // ── 開始新遊戲 ───────────────────────────────────────────
   const startNewGame = useCallback(() => {
-    setAnswer(generateAnswer());
-    setInput("");
-    setHistory([]);
-    setGuessCount(0);
-    setSeconds(0);
-    setIsOver(false);
-    setIsWin(false);
-    setShowWin(false);
-    setFlashBg(false);
-    setStatus({ msg: "遊戲開始！請輸入 4 個不重複數字", color: "#fff" });
+    setAnswer(generateAnswer()); setInput(""); setHistory([]);
+    setGuessCount(0); setSeconds(0); setIsOver(false); setIsWin(false);
+    setShowWin(false); setFlashBg(false);
+    setStatus({ msg: "遊戲開始！請輸入 4 個不重複數字", color: isDark ? "#fff" : "#1a1a2e" });
     setTimeout(() => inputRef.current?.focus(), 50);
-  }, []);
+  }, [isDark]);
 
-  // ── 送出猜測 ─────────────────────────────────────────────
   const checkGuess = useCallback(() => {
     if (isOver) return;
     if (input.length !== 4) { showError("請輸入 4 位數字！"); return; }
     if (!/^\d+$/.test(input)) { showError("只能輸入數字！"); return; }
     if (new Set(input).size !== 4) { showError("數字不可以重複！"); return; }
-
     const { A, B } = calcAB(answer, input);
     const newCount = guessCount + 1;
     const resultStr = `${A}A${B}B`;
-
     setGuessCount(newCount);
     setHistory(h => [...h, { id: newCount, input, A, B, result: resultStr }]);
-    setStatus({ msg: `第 ${newCount} 次：${input} → ${resultStr}`, color: "#B4DCFF" });
+    setStatus({ msg: `第 ${newCount} 次：${input} → ${resultStr}`, color: isDark ? "#B4DCFF" : "#2255AA" });
     setInput("");
     setTimeout(() => inputRef.current?.focus(), 10);
-
     if (A === 4) {
-      setIsOver(true);
-      setIsWin(true);
-      setShowWin(true);
-      setWinOpacity(0);
+      setIsOver(true); setIsWin(true); setShowWin(true); setWinOpacity(0);
       triggerFlash();
-      setStatus({ msg: `🎉 恭喜！答案就是 ${answer}！`, color: "#90EE90" });
+      setStatus({ msg: `🎉 恭喜！答案就是 ${answer}！`, color: isDark ? "#90EE90" : "#2E7D32" });
     } else if (challengeMode && newCount >= 10) {
-      setIsOver(true);
-      setIsWin(false);
+      setIsOver(true); setIsWin(false);
       setStatus({ msg: `😢 挑戰失敗！答案是 ${answer}`, color: "#FA8072" });
     }
-  }, [isOver, input, answer, guessCount, challengeMode]);
+  }, [isOver, input, answer, guessCount, challengeMode, isDark]);
 
-  // ── 數字鍵盤 ─────────────────────────────────────────────
   const numpadPress = (key) => {
     if (isOver) return;
     if (key === "C") { setInput(""); return; }
@@ -153,312 +141,254 @@ export default function App() {
     if (input.length < 4) setInput(p => p + key);
   };
 
-  // ── 鍵盤輸入 ─────────────────────────────────────────────
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") { checkGuess(); e.preventDefault(); }
-  };
-
-  const handleInputChange = (e) => {
-    const filtered = e.target.value.replace(/\D/g, "").slice(0, 4);
-    setInput(filtered);
-  };
-
-  // ── 放棄看答案 ───────────────────────────────────────────
-  const giveUp = () => {
+  const handleKeyDown = (e) => { if (e.key === "Enter") { checkGuess(); e.preventDefault(); } };
+  const handleInputChange = (e) => setInput(e.target.value.replace(/\D/g, "").slice(0, 4));
+const giveUp = () => {
     if (isOver) return;
-    if (window.confirm("確定要放棄並查看答案嗎？")) {
-      setIsOver(true);
-      setIsWin(false);
-      setStatus({ msg: `已揭曉答案：${answer}`, color: "#FFA500" });
-    }
+    setIsOver(true); setIsWin(false);
+    setStatus({ msg: `已揭曉答案：${answer}`, color: "#FFA500" });
   };
-
-  // ── 顯示區：_ _ _ _ ──────────────────────────────────────
   const displayChars = Array(4).fill(0).map((_, i) => input[i] ?? "_");
-
-  // ── 數字鍵盤配置 ─────────────────────────────────────────
   const numpadKeys = ["1","2","3","4","5","6","7","8","9","C","0","⌫"];
-
-  // ── 樣式 ─────────────────────────────────────────────────
-  const S = {
-    app: {
-      minHeight: "100vh",
-      backgroundColor: flashBg ? "#284828" : "#12121F",
-      transition: "background-color 0.1s",
-      color: "#fff",
-      fontFamily: "'Microsoft JhengHei', 'Segoe UI', sans-serif",
-      display: "flex",
-      justifyContent: "center",
-      padding: "20px 16px",
-    },
-    inner: {
-      width: "100%",
-      maxWidth: "960px",
-      display: "flex",
-      gap: "24px",
-      flexWrap: "wrap",
-    },
-    left: { flex: "0 0 420px", minWidth: "300px" },
-    right: {
-      flex: "1 1 300px",
-      backgroundColor: "#14142A",
-      borderRadius: "12px",
-      padding: "16px",
-      display: "flex",
-      flexDirection: "column",
-    },
-    title: {
-      fontSize: "clamp(24px, 5vw, 38px)",
-      fontWeight: "bold",
-      color: "#A078E6",
-      marginBottom: "8px",
-      border: "2px solid gold",
-      display: "inline-block",
-      padding: "4px 16px",
-      borderRadius: "6px",
-    },
-    timerRow: { display: "flex", gap: "24px", marginBottom: "8px", alignItems: "center" },
-    timer: { fontSize: "18px", fontWeight: "bold", color: "#64D2FF" },
-    count: { fontSize: "16px", color: "#FFD25A" },
-    challengeLabel: { fontSize: "14px", color: "#FF9664", display: "flex", alignItems: "center", gap: "6px", marginBottom: "12px", cursor: "pointer" },
-    displayBox: {
-      backgroundColor: "#1C1C32",
-      borderRadius: "10px",
-      padding: "16px",
-      textAlign: "center",
-      fontSize: "clamp(32px, 8vw, 52px)",
-      fontWeight: "bold",
-      fontFamily: "Consolas, monospace",
-      letterSpacing: "16px",
-      marginBottom: "12px",
-      animation: shake ? "shake 0.4s" : "none",
-    },
-    inputRow: { display: "flex", gap: "8px", marginBottom: "12px" },
-    textInput: {
-      flex: 1,
-      backgroundColor: "#26263E",
-      border: "1px solid #5050A0",
-      borderRadius: "8px",
-      color: "#fff",
-      fontSize: "24px",
-      textAlign: "center",
-      padding: "8px",
-      fontFamily: "Consolas, monospace",
-      outline: "none",
-    },
-    numpad: {
-      display: "grid",
-      gridTemplateColumns: "repeat(3, 1fr)",
-      gap: "8px",
-      marginBottom: "12px",
-    },
-    btn: (color) => ({
-      backgroundColor: color,
-      color: "#fff",
-      border: "none",
-      borderRadius: "8px",
-      padding: "14px",
-      fontSize: "18px",
-      fontWeight: "bold",
-      cursor: "pointer",
-      fontFamily: "'Microsoft JhengHei', sans-serif",
-    }),
-    actionRow: { display: "flex", flexDirection: "column", gap: "8px" },
-    bigBtn: (color) => ({
-      backgroundColor: color,
-      color: "#fff",
-      border: "none",
-      borderRadius: "8px",
-      padding: "14px",
-      fontSize: "16px",
-      fontWeight: "bold",
-      cursor: "pointer",
-      fontFamily: "'Microsoft JhengHei', sans-serif",
-      width: "100%",
-    }),
-    smallBtnRow: { display: "flex", gap: "8px" },
-    status: {
-      backgroundColor: "#18182C",
-      borderRadius: "8px",
-      padding: "12px",
-      fontSize: "15px",
-      fontWeight: "bold",
-      color: status.color,
-      marginTop: "8px",
-      minHeight: "48px",
-    },
-    historyTitle: { fontSize: "16px", fontWeight: "bold", color: "#A0A0C0", marginBottom: "8px" },
-    historyList: {
-      flex: 1,
-      overflowY: "auto",
-      display: "flex",
-      flexDirection: "column",
-      gap: "4px",
-    },
-    historyItem: (A, B) => ({
-      fontFamily: "Consolas, monospace",
-      fontSize: "15px",
-      padding: "6px 10px",
-      borderRadius: "6px",
-      backgroundColor: A === 4 ? "#1A3A1A" : B === 0 && A === 0 ? "#3A1A1A" : "#1A1A2E",
-      color: A === 4 ? "#90EE90" : B === 0 && A === 0 ? "#FA8072" : "#fff",
-      borderLeft: `3px solid ${A === 4 ? "#4CAF50" : B === 0 && A === 0 ? "#F44336" : "#5050A0"}`,
-    }),
-    winOverlay: {
-      position: "fixed",
-      top: "50%", left: "50%",
-      transform: "translate(-50%, -50%)",
-      fontSize: "clamp(48px, 12vw, 80px)",
-      fontWeight: "bold",
-      color: `rgba(255, 215, 0, ${winOpacity})`,
-      pointerEvents: "none",
-      zIndex: 999,
-      textShadow: "0 0 30px gold",
-      whiteSpace: "nowrap",
-    },
-  };
 
   return (
     <>
       <style>{`
         @keyframes shake {
-          0%,100%{transform:translateX(0)}
-          20%{transform:translateX(-8px)}
-          40%{transform:translateX(8px)}
-          60%{transform:translateX(-8px)}
-          80%{transform:translateX(8px)}
+          0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)}
+          40%{transform:translateX(8px)} 60%{transform:translateX(-8px)} 80%{transform:translateX(8px)}
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { margin: 0; }
         ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: #1A1A2E; }
-        ::-webkit-scrollbar-thumb { background: #5050A0; border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: ${T.bgHistory}; }
+        ::-webkit-scrollbar-thumb { background: ${T.border}; border-radius: 3px; }
+        input::placeholder { color: ${T.placeholder}; }
+        button { transition: all 0.15s; cursor: pointer; }
+        button:hover { opacity: 0.88; transform: translateY(-1px); }
+        button:active { opacity: 0.75; transform: translateY(0); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        @media (max-width: 600px) {
+          .game-layout { flex-direction: column !important; }
+          .game-left { max-width: 100% !important; }
+          .history-panel { max-height: 280px !important; }
+        }
       `}</style>
 
-      {showWin && <div style={S.winOverlay}>🎉 通關！</div>}
+      {showWin && (
+        <div style={{
+          position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)",
+          fontSize: "clamp(36px,10vw,72px)", fontWeight: "bold",
+          color: `rgba(255,215,0,${winOpacity})`, pointerEvents: "none",
+          zIndex: 999, textShadow: "0 0 30px gold", whiteSpace: "nowrap",
+          fontFamily: "'Microsoft JhengHei', sans-serif",
+        }}>🎉 通關！</div>
+      )}
 
-      <div style={S.app}>
-        <div style={S.inner}>
-
-          {/* ── 左側：主遊戲區 ── */}
-          <div style={S.left}>
-            <div style={S.title}>1A2B 終極密碼</div>
-
-            <div style={{ height: "12px" }} />
-
-            <div style={S.timerRow}>
-              <span style={S.timer}>⏱ {formatTime(seconds)}</span>
-              <span style={S.count}>猜測：{guessCount} 次</span>
+      {showRules && (
+        <div onClick={() => setShowRules(false)} style={{
+          position: "fixed", inset: 0, backgroundColor: T.modalBg,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          zIndex: 1000, padding: "16px",
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            backgroundColor: T.modalCard, borderRadius: "16px",
+            padding: "24px 20px", maxWidth: "400px", width: "100%",
+            boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
+            color: T.modalText, fontFamily: "'Microsoft JhengHei', sans-serif",
+          }}>
+            <div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "14px", color: T.titleColor }}>
+              📖 遊戲規則
             </div>
+            {[
+              ["🎯 目標", "猜出電腦隱藏的 4 位不重複數字"],
+              ["🔢 規則", "每次輸入 4 個不重複的數字（0-9）送出猜測"],
+              ["🅰 A 的意義", "數字正確且位置正確"],
+              ["🅱 B 的意義", "數字正確但位置不對"],
+              ["🏆 勝利條件", "出現 4A0B 即完全猜中，遊戲結束！"],
+              ["⚔️ 挑戰模式", "限制 10 次機會，超過即失敗"],
+            ].map(([title, desc]) => (
+              <div key={title} style={{ marginBottom: "10px" }}>
+                <div style={{ fontWeight: "bold", fontSize: "13px", color: T.timerColor, marginBottom: "2px" }}>{title}</div>
+                <div style={{ fontSize: "13px", color: T.modalText, lineHeight: 1.5 }}>{desc}</div>
+              </div>
+            ))}
+            <div style={{
+              marginTop: "6px", padding: "10px", borderRadius: "8px",
+              backgroundColor: isDark ? "#1A2A1A" : "#E8F5E9",
+              fontSize: "12px", color: isDark ? "#90EE90" : "#2E7D32", lineHeight: 1.6,
+            }}>
+              💡 範例：答案 1234，猜 1356<br/>
+              → 1 位置對、3 有但位置錯 → <strong>1A1B</strong>
+            </div>
+            <button onClick={() => setShowRules(false)} style={{
+              marginTop: "14px", width: "100%", padding: "12px",
+              backgroundColor: T.btnGuess, color: "#fff", border: "none",
+              borderRadius: "10px", fontSize: "15px", fontWeight: "bold",
+              fontFamily: "'Microsoft JhengHei', sans-serif",
+            }}>了解了，開始玩！</button>
+          </div>
+        </div>
+      )}
 
-            <label style={S.challengeLabel}>
-              <input
-                type="checkbox"
-                checked={challengeMode}
-                onChange={e => setChallengeMode(e.target.checked)}
-                disabled={guessCount > 0}
-              />
+      <div style={{
+        minHeight: "100vh",
+        backgroundColor: flashBg ? (isDark ? "#284828" : "#d4edda") : T.bg,
+        transition: "background-color 0.3s",
+        color: T.text, fontFamily: "'Microsoft JhengHei', 'Segoe UI', sans-serif",
+      }}>
+        {/* 頂部列 */}
+        <div style={{
+          backgroundColor: T.navBg, padding: "10px 16px",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          borderBottom: `1px solid ${T.border}`, position: "sticky", top: 0, zIndex: 100,
+        }}>
+          <div style={{ fontSize: "clamp(15px,4vw,20px)", fontWeight: "bold", color: T.titleColor }}>
+            1A2B 終極密碼
+          </div>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <button onClick={() => setShowRules(true)} style={{
+              backgroundColor: "transparent", border: `1px solid ${T.border}`,
+              borderRadius: "8px", padding: "6px 10px", color: T.textSub,
+              fontSize: "12px", fontFamily: "'Microsoft JhengHei', sans-serif",
+            }}>📖 規則</button>
+            <button onClick={() => setIsDark(d => !d)} style={{
+              backgroundColor: isDark ? "#2D2D4B" : "#DDEAFF",
+              border: `1px solid ${T.border}`, borderRadius: "20px",
+              padding: "6px 12px", color: T.text, fontSize: "12px",
+              fontFamily: "'Microsoft JhengHei', sans-serif",
+              display: "flex", alignItems: "center", gap: "4px",
+            }}>
+              {isDark ? "☀️ 白天" : "🌙 夜晚"}
+            </button>
+          </div>
+        </div>
+
+        {/* 主內容 */}
+        <div className="game-layout" style={{
+          display: "flex", gap: "14px", padding: "14px",
+          maxWidth: "880px", margin: "0 auto", flexWrap: "wrap",
+          alignItems: "flex-start",
+        }}>
+          {/* 左側 */}
+          <div className="game-left" style={{ flex: "1 1 320px", minWidth: "260px", maxWidth: "420px" }}>
+            <div style={{ display: "flex", gap: "16px", marginBottom: "8px", alignItems: "center" }}>
+              <span style={{ fontSize: "16px", fontWeight: "bold", color: T.timerColor }}>⏱ {formatTime(seconds)}</span>
+              <span style={{ fontSize: "14px", color: T.countColor }}>猜測：{guessCount} 次</span>
+            </div>
+            <label style={{ fontSize: "13px", color: T.challengeColor, display: "flex", alignItems: "center", gap: "6px", marginBottom: "10px" }}>
+              <input type="checkbox" checked={challengeMode} onChange={e => setChallengeMode(e.target.checked)} disabled={guessCount > 0} />
               挑戰模式（限 10 次）
             </label>
-
-            {/* 大字顯示 */}
-            <div style={S.displayBox}>
+            <div style={{
+              backgroundColor: T.bgDisplayBox, borderRadius: "12px",
+              padding: "14px 8px", textAlign: "center",
+              fontSize: "clamp(26px,7vw,46px)", fontWeight: "bold",
+              fontFamily: "Consolas, monospace", letterSpacing: "10px",
+              marginBottom: "10px", border: `1px solid ${T.border}`,
+              animation: shake ? "shake 0.4s" : "none",
+            }}>
               {displayChars.map((c, i) => (
-                <span key={i} style={{ color: c === "_" ? "#555" : "#fff" }}>
+                <span key={i} style={{ color: c === "_" ? T.textMuted : T.text }}>
                   {c}{i < 3 ? " " : ""}
                 </span>
               ))}
             </div>
-
-            {/* 文字輸入框 */}
-            <div style={S.inputRow}>
-              <input
-                ref={inputRef}
-                style={S.textInput}
-                value={input}
-                onChange={handleInputChange}
-                onKeyDown={handleKeyDown}
-                maxLength={4}
-                placeholder="輸入4位數"
-                disabled={isOver}
-              />
-            </div>
-
-            {/* 數字鍵盤 */}
-            <div style={S.numpad}>
+            <input ref={inputRef} style={{
+              width: "100%", backgroundColor: T.bgInput,
+              border: `1px solid ${T.border}`, borderRadius: "10px",
+              color: T.text, fontSize: "20px", textAlign: "center",
+              padding: "10px", fontFamily: "Consolas, monospace",
+              marginBottom: "10px", outline: "none",
+            }} value={input} onChange={handleInputChange} onKeyDown={handleKeyDown}
+              maxLength={4} placeholder="輸入4位數" disabled={isOver} />
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", marginBottom: "10px" }}>
               {numpadKeys.map(k => {
-                const color =
-                  k === "C" ? "#B45014" :
-                  k === "⌫" ? "#A02828" :
-                  "#2D2D4B";
+                const isNum = !["C","⌫"].includes(k);
+                const bg = k === "C" ? T.btnClear : k === "⌫" ? T.btnBack : T.btnNum;
                 return (
-                  <button
-                    key={k}
-                    style={S.btn(color)}
-                    onClick={() => numpadPress(k)}
-                    disabled={isOver}
-                  >{k}</button>
+                  <button key={k} onClick={() => numpadPress(k)} disabled={isOver} style={{
+                    backgroundColor: bg, color: isNum ? T.text : "#fff",
+                    border: isNum ? `1px solid ${T.btnNumBorder}` : "none",
+                    borderRadius: "10px", padding: "13px 0",
+                    fontSize: "17px", fontWeight: "bold",
+                    fontFamily: "'Microsoft JhengHei', sans-serif",
+                    boxShadow: isNum ? T.numShadow : "none",
+                  }}>{k}</button>
                 );
               })}
             </div>
-
-            {/* 操作按鈕 */}
-            <div style={S.actionRow}>
-              <button style={S.bigBtn("#307841")} onClick={checkGuess} disabled={isOver}>
-                ✔ 送出猜測
-              </button>
-              <div style={S.smallBtnRow}>
-                <button style={S.bigBtn("#1982DC")} onClick={startNewGame}>
-                  ↺ 重新開始
-                </button>
-                <button style={S.bigBtn("#822390")} onClick={giveUp} disabled={isOver}>
-                  🔍 放棄，看答案
-                </button>
-              </div>
+            <button onClick={checkGuess} disabled={isOver} style={{
+              width: "100%", backgroundColor: T.btnGuess, color: "#fff",
+              border: "none", borderRadius: "10px", padding: "13px",
+              fontSize: "15px", fontWeight: "bold", marginBottom: "8px",
+              fontFamily: "'Microsoft JhengHei', sans-serif",
+            }}>✔ 送出猜測</button>
+            <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
+              <button onClick={startNewGame} style={{
+                flex: 1, backgroundColor: T.btnRestart, color: "#fff",
+                border: "none", borderRadius: "10px", padding: "11px",
+                fontSize: "13px", fontWeight: "bold",
+                fontFamily: "'Microsoft JhengHei', sans-serif",
+              }}>↺ 重新開始</button>
+              <button onClick={giveUp} disabled={isOver} style={{
+                flex: 1, backgroundColor: T.btnGiveup, color: "#fff",
+                border: "none", borderRadius: "10px", padding: "11px",
+                fontSize: "13px", fontWeight: "bold",
+                fontFamily: "'Microsoft JhengHei', sans-serif",
+              }}>🔍 放棄，看答案</button>
             </div>
-
-            {/* 狀態列 */}
-            <div style={S.status}>{status.msg}</div>
+            <div style={{
+              backgroundColor: T.statusBg, borderRadius: "10px",
+              padding: "11px", fontSize: "13px", fontWeight: "bold",
+              color: status.color, minHeight: "44px", border: `1px solid ${T.border}`,
+            }}>{status.msg}</div>
           </div>
 
-          {/* ── 右側：猜測紀錄 ── */}
-          <div style={S.right}>
-            <div style={S.historyTitle}>📋 猜測紀錄</div>
-            <div style={S.historyList} ref={historyRef}>
+          {/* 右側紀錄 */}
+          <div className="history-panel" style={{
+            flex: "1 1 220px", minWidth: "200px",
+            backgroundColor: T.bgHistory, borderRadius: "12px",
+            padding: "14px", display: "flex", flexDirection: "column",
+            border: `1px solid ${T.border}`,
+            maxHeight: "calc(100vh - 80px)", minHeight: "280px",
+          }}>
+            <div style={{ fontSize: "14px", fontWeight: "bold", color: T.textSub, marginBottom: "10px" }}>📋 猜測紀錄</div>
+            <div ref={historyRef} style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "4px" }}>
               {history.length === 0
-                ? <div style={{ color: "#555", textAlign: "center", marginTop: "20px" }}>尚無紀錄</div>
+                ? <div style={{ color: T.textMuted, textAlign: "center", marginTop: "20px", fontSize: "12px" }}>尚無紀錄</div>
                 : history.map(h => (
-                  <div key={h.id} style={S.historyItem(h.A, h.B)}>
-                    #{String(h.id).padStart(2, "0")}　{h.input}　→　{h.result}
+                  <div key={h.id} style={{
+                    fontFamily: "Consolas, monospace", fontSize: "13px",
+                    padding: "7px 10px", borderRadius: "8px",
+                    backgroundColor: h.A === 4 ? T.historyWin : (h.B === 0 && h.A === 0) ? T.historyLose : T.historyBg,
+                    color: h.A === 4 ? T.historyWinText : (h.B === 0 && h.A === 0) ? T.historyLoseText : T.text,
+                    borderLeft: `3px solid ${h.A === 4 ? T.historyBorderWin : (h.B === 0 && h.A === 0) ? T.historyBorderLose : T.historyBorderNormal}`,
+                  }}>
+                    #{String(h.id).padStart(2,"0")}　{h.input}　→　{h.result}
                   </div>
                 ))
               }
             </div>
-
-            {/* 通關/失敗訊息 */}
             {isOver && (
               <div style={{
-                marginTop: "16px",
-                padding: "16px",
-                borderRadius: "10px",
-                backgroundColor: isWin ? "#1A3A1A" : "#3A1A1A",
-                textAlign: "center",
-                fontSize: "16px",
-                fontWeight: "bold",
-                color: isWin ? "#90EE90" : "#FA8072",
+                marginTop: "10px", padding: "12px", borderRadius: "10px",
+                backgroundColor: isWin ? T.winBg : T.loseBg,
+                textAlign: "center", fontSize: "13px", fontWeight: "bold",
+                color: isWin ? T.winText : T.loseText,
+                border: `1px solid ${isWin ? T.historyBorderWin : T.historyBorderLose}`,
               }}>
-                {isWin
-                  ? `🎉 太強了！花了 ${formatTime(seconds)}，猜了 ${guessCount} 次成功破關！`
-                  : `😢 很遺憾，機會已用完。正確答案是：${answer}`
-                }
+                {isWin ? `🎉 太強了！${formatTime(seconds)} / ${guessCount} 次！` : `😢 正確答案：${answer}`}
                 <br /><br />
-                <button style={S.bigBtn("#1982DC")} onClick={startNewGame}>
-                  ↺ 再玩一次
-                </button>
+                <button onClick={startNewGame} style={{
+                  width: "100%", backgroundColor: T.btnRestart, color: "#fff",
+                  border: "none", borderRadius: "8px", padding: "9px",
+                  fontSize: "13px", fontWeight: "bold",
+                  fontFamily: "'Microsoft JhengHei', sans-serif",
+                }}>↺ 再玩一次</button>
               </div>
             )}
           </div>
-
         </div>
       </div>
     </>
